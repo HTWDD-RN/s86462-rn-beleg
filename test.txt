@@ -1,0 +1,3 @@
+Wie man sehen kann, funktioniert mein Client, nur fehlt noch irgendeine Erkennung, wenn Pakets verloren gehen...
+
+Können Sie diese Datei lesen? :)

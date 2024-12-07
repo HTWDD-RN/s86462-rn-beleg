@@ -1,0 +1,116 @@
+import java.io.IOException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
+/** @author Jörg Vogt */
+
+/*
+ * Remarks: UDP-checksum calculation, UDP-Lite RFC 3828
+ * UDP checksum is calculated over IP-Pseudo-Header, UDP-Header, UDP-Data
+ * No option to disable checksum in JAVA for UDP
+ * UDP-Lite is part of Linux-kernel since 2.6.20
+ * UDP-Lite support in java not clear
+ */
+
+public class FileCopy {
+  static int port;
+  static int delay;
+  static double loss;
+  static String dir = "upload/";
+
+  // main program
+  public static void main(String[] args) throws IOException, TimeoutException {
+    // Prepare Logger
+    Logger logger = Logger.getLogger(Logger.GLOBAL_LOGGER_NAME);
+    CustomLoggingHandler.prepareLogger(logger);
+    /* set logging level
+     * Level.CONFIG: default information (incl. RTSP requests)
+     * Level.ALL: debugging information (headers, received packages and so on)
+     */
+    logger.setLevel(Level.CONFIG);
+    //logger.setLevel(Level.ALL);
+
+    // Check cmd line args
+    if (args.length != 2 && args.length !=4 && args.length !=5 ) {
+      System.out.println("Usage: FileCopy server port [loss] [delay] ");
+      System.out.println("Usage: FileCopy client host port file protocol");
+      System.exit(1);
+    }
+
+    switch (args[0]) { // Cmd line args
+      case "client":
+        String host = args[1];
+        port = Integer.parseInt(args[2]);
+        String fileName = args[3];
+        String arqProt = args[4];
+        System.out.println("Client started for connection to: " + host + " at port " + port);
+        System.out.println("Protokoll: " + arqProt);
+        sendFile(host, port, fileName, arqProt);
+        break;
+
+      case "server":
+        port = Integer.parseInt(args[1]);
+        if (args.length == 4) { // additional simulated loss, delay
+          loss = Double.parseDouble(args[2]);
+          delay = Integer.parseInt(args[3]);
+        }
+        System.out.println("Server started at port: " + port);
+        handleConnection(port);
+        break;
+      default:
+    }
+  }
+
+  // Client-Method for sending file
+  private static void sendFile(String host, int port, String fileName, String arq)
+      throws IOException {
+    Logger logger = Logger.getLogger(Logger.GLOBAL_LOGGER_NAME);
+    // establish socket - exception possible
+    // TODO Exception handling
+    Socket socket = new Socket(host, port);
+    FileTransfer myFT = new FileTransfer(host, socket, fileName, arq);
+
+    boolean c = myFT.file_req(); // request to send file
+    long startTime = System.currentTimeMillis();
+    if (c) {
+      System.out.println("-------------------------------------------");
+      System.out.println("Client-AW: Ready");
+      System.out.println("Client-AW: Sending file...");
+      boolean ret = myFT.file_send(fileName);
+      if (ret) {
+        long endTime = System.currentTimeMillis();
+        // Berechnung der verstrichenen Zeit
+        long durationInMillis = endTime - startTime;
+        double durationInSeconds = durationInMillis / 1000.0;
+
+        System.out.println("Client-AW: Time: " + durationInSeconds + " sec");
+        System.out.println("Client-AW: File sent.");
+        System.exit(1);
+      }
+      else{
+        System.out.println("Client-AW: File could not be sent. Reached max. number of retries for ACK.");
+        System.exit(0);
+      }
+    }
+    else {
+      System.out.println("Client-AW: Abort because of maximum retransmission");
+      System.exit(1);
+    }
+  }
+
+  // Server-Method for receiving file
+  private static void handleConnection(int port) throws IOException, TimeoutException {
+    // establish connection
+    Socket socket = new Socket(port, loss, delay);
+    FileTransfer myFT = new FileTransfer(socket, dir);
+    do {
+      if (myFT.file_init()){
+        System.out.println("Server-AW: file received");
+      }
+      else{
+        System.out.println("Server-AW: file receive abort (time out)");
+      }
+      System.out.println("===========================================");
+    } while (true);
+  }
+}
