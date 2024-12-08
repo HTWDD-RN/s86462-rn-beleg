@@ -3,7 +3,7 @@ import java.util.logging.Logger;
 
 /** @author Jörg Vogt */
 public abstract class ARQAbst implements ARQ {
-  protected int MTU = 1400;               // Client max. payload from higher layer
+  protected int MTU = 60000;               // Client max. payload from higher layer
   protected final int retryCounter = 20;  // number of transmissions for one packet for client
   protected final int receiveTimeout = 1000; // server interrupts after time without receive
   protected final int headerSize = 3;     // protocol header length for data packets
@@ -18,6 +18,7 @@ public abstract class ARQAbst implements ARQ {
   protected int retryCounterStat = 0;     // statistics, max. retransmissions for one packet
   boolean StartPacketReceived = false;
   boolean StartPacketSent = false;
+  boolean lastPacket = false;
   protected Socket socket;
   protected Logger logger;
 
@@ -82,7 +83,7 @@ public abstract class ARQAbst implements ARQ {
    * @throws TimeoutException Timeout of Socket
    */
   @Override
-  public abstract byte[] data_ind_req(int... values) throws TimeoutException;
+  public abstract byte[] data_ind_req(int... values) throws TimeoutException, InterruptedException;
 
   /**
    * Receiver: generates ACK accordingly to protocol definition Session ID + PacketNr.
@@ -114,8 +115,10 @@ public abstract class ARQAbst implements ARQ {
   public void resetState(){
     this.StartPacketReceived = false;
     this.StartPacketSent = false;
+    this.lastPacket = false;
     this.expiredSessionID = sessionID;
     this.pNr = 0;
+    this.backData = 0;
     this.sessionID = 0;
   }
 

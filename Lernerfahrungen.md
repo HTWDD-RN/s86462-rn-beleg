@@ -69,11 +69,24 @@ hat endlich mit int CRC32Int = (int) (CRC32Long >>> 24); funktioniert
 - auch mit dem idefix Server geredet und ich habe wohl das Protokol korrekt implementiert!! -> eine Datei kommt an
 -> als nächstes vielleicht ein Display zur Datenübertragungsgeschw. 100KB/1000KB (10%) -> 100KB/s
 
-## 07.12. (Arbeitszeit 5h)
+## 07.12. (Arbeitszeit 9h)
 - versuche jetzt Paketlosses zu verhindern
 - schicke jetzt beim Client Datenpakete neu, wenn Timeout für ACK erreicht
 -  Problem ist, dass der Server ein Datenpaket zwar empfangen hat, aber dann einen Paket Loss beim ACK zurücksenden macht. Wodurch wir beim nächsten mal das selbe Paket senden und die PaketNr nicht mehr übereinstimmt und der Server die Übertragung abbricht.
-- -> Lösung Server prüft auf wiederholendes Paket
+- -> Lösung: Server prüft auf wiederholendes Paket
 - auch wieder ein wenig auf dem idefix getestet und selbst bei verlorenen Paketen gehts jetzt weiter!
 
-- Datenrate hinzugefügt, welche jede Sek. aktualisiert wird -> realisiert mit Timer, welcher jede Sek. Fkt. aufruft
+- Datenrate für Client und Server hinzugefügt, welche jede Sek. aktualisiert wird -> realisiert mit Timer, welcher jede Sek. Fkt. aufruft 
+- ClearDataRateLine()-Fkt. hinzufügen für die "\r" Befehle nach Abbrüchen und am Ende
+  - -> vielleicht als nächstes noch Fortschrittleiste hinzufügen wie bei wget:
+    75% [===========>     ] 12345KB @ 100kb/s
+- adapted from C#-Example: https://stackoverflow.com/questions/852665/command-line-progress-bar-in-java
+
+## 08.12. (Arbeitszeit: 5h)
+
+- Problem behoben am Ende mit letzten CRC32: wenn repeated Paket empfangen, müssen diese ignoriert werden
+- Fortschrittleiste hinzugefügt, Größen (Giga-, Mega-, KiloBit) passen sich automatisch an, am Ende wird Durchschnittsdatenrate angezeigt
+  28,01% [=======>                 ] @1,05Gb/s 1,94/6,92GB (localhost, MTU > 50000)
+- noch ein wenig getestet, bei einer zu hohen Verzögerung kommen noch mehrere letzte Paket beim Server an, wenn dieser schon mit dem Auftrag abgeschlossen hat
+- MTU ist immer fest und kann nicht erkannt werden, wenn Client mit höherer oder niedriger sendet!!
+- getestet mit Laptop als Client und Computer als Server -> im Heimnetz ca. 2Mbit/s (MTU=1400), ca. 35Mbit/s (MTU=50000)

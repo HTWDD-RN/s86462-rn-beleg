@@ -1,4 +1,6 @@
 import java.io.IOException;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -37,8 +39,11 @@ public class FileCopy {
       System.exit(1);
     }
 
+
+
     switch (args[0]) { // Cmd line args
       case "client":
+        System.out.println(" ========== FILE COPY - CLIENT ==========");
         String host = args[1];
         port = Integer.parseInt(args[2]);
         String fileName = args[3];
@@ -49,12 +54,20 @@ public class FileCopy {
         break;
 
       case "server":
+        System.out.println(" ========== FILE COPY - SERVER ==========");
         port = Integer.parseInt(args[1]);
         if (args.length == 4) { // additional simulated loss, delay
           loss = Double.parseDouble(args[2]);
           delay = Integer.parseInt(args[3]);
         }
-        System.out.println("Server started at port: " + port);
+        String ip;
+        // make connection and system will automatically use correct address that need to be used to reach google
+        try (final DatagramSocket socket = new DatagramSocket()){
+          socket.connect(InetAddress.getByName("8.8.8.8"), 10002);
+          ip = socket.getLocalAddress().getHostAddress();
+        }
+
+        System.out.println("Server started at: " + ip + ":" + port);
         handleConnection(port);
         break;
       default:
@@ -79,16 +92,15 @@ public class FileCopy {
       boolean ret = myFT.file_send(fileName);
       if (ret) {
         long endTime = System.currentTimeMillis();
-        // Berechnung der verstrichenen Zeit
+        // calc elapsed time
         long durationInMillis = endTime - startTime;
         double durationInSeconds = durationInMillis / 1000.0;
 
-        System.out.println("Client-AW: Time: " + durationInSeconds + " sec");
+        System.out.println("Time: " + durationInSeconds + " sec");
         System.out.println("Client-AW: File sent.");
         System.exit(1);
       }
       else{
-        System.out.println("Client-AW: File could not be sent. Reached max. number of retries for ACK.");
         System.exit(0);
       }
     }

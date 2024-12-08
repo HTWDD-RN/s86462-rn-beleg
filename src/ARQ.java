@@ -15,7 +15,7 @@ public interface ARQ {
    * @return DataPacket without SW-Header
    * @throws TimeoutException Timeout of Socket
    */
-  byte[] data_ind_req(int... values) throws TimeoutException;
+  byte[] data_ind_req(int... values) throws TimeoutException, InterruptedException;
 
   /**
    *
@@ -24,7 +24,7 @@ public interface ARQ {
   int getBackData();
 
   /** Receiver waits for a repeated last packet and send ACK again */
-  void closeConnection() throws TimeoutException;
+  void closeConnection() throws TimeoutException, InterruptedException;
 
   /**
    *

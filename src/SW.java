@@ -9,6 +9,8 @@ import java.util.Random;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import static java.lang.Thread.sleep;
+
 public class SW extends ARQAbst{
     Logger logger;
 
@@ -63,7 +65,7 @@ public class SW extends ARQAbst{
 
             ackPacket = socket.receivePacket();
         } catch (TimeoutException e) {
-            logger.log(Level.WARNING, "Client-SW: waitForAck: " + e);
+            logger.log(Level.FINE, "Client-SW: waitForAck: " + e);
             return false;
         }
 
@@ -105,7 +107,7 @@ public class SW extends ARQAbst{
     }
 
     @Override
-    protected void getAckData(DatagramPacket packet) { // FOR GBN PROTOCOL
+    protected void getAckData(DatagramPacket packet) { // unused, function is in waitforAck
 
     }
 
@@ -150,10 +152,10 @@ public class SW extends ARQAbst{
 
     // ============= SERVER
     @Override
-    public byte[] data_ind_req(int... values) throws TimeoutException {
+    public byte[] data_ind_req(int... values) throws TimeoutException, InterruptedException {
         DatagramPacket dataPacket;
         dataPacket = socket.receivePacket();
-        boolean lastPacket = false;
+        //boolean lastPacket = false;
 
         if (values != null && values.length == 1) { // found data to send back to client via ACK paket
             ByteBuffer vals = ByteBuffer.allocate(4);
@@ -194,7 +196,7 @@ public class SW extends ARQAbst{
             if (!result) {
                 logger.log(Level.FINE, "Server-SW: Invalid Start received");
                 if (expiredSessionID == sessionID) {
-                    logger.log(Level.WARNING, "Server-SW: Expired SessionID: " + expiredSessionID);
+                    logger.log(Level.FINE, "Server-SW: Expired SessionID: " + expiredSessionID);
                 }
                 resetState();
                 return null;
@@ -208,6 +210,7 @@ public class SW extends ARQAbst{
 
             // last paket with CRC32
             if (lastPacket) {
+
                 closeConnection();
             }
 
@@ -271,10 +274,12 @@ public class SW extends ARQAbst{
     }
 
     @Override
-    public void closeConnection() throws TimeoutException {
+    public void closeConnection() throws TimeoutException, InterruptedException {
        for (int i=0; i<10; i++){
             // on last packet send ACK a few more times, to prevent Client hanging and it doesnt know if server received last paket
             sendAck(pNr);
+            sleep(100);
        }
+
     }
 }

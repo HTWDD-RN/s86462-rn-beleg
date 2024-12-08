@@ -86,6 +86,7 @@ public class Socket {
 
     if (isServer) {
         peerAddress = dataPacket.getAddress();
+        //System.out.println("Address: " + peerAddress.toString());
         port = dataPacket.getPort();
       }
     return dataPacket;
