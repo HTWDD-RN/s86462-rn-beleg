@@ -1,6 +1,7 @@
 import java.io.IOException;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
+import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -21,7 +22,7 @@ public class FileCopy {
   static String dir = "upload/";
 
   // main program
-  public static void main(String[] args) throws IOException, TimeoutException {
+  public static void main(String[] args) throws IOException, TimeoutException, InterruptedException {
     // Prepare Logger
     Logger logger = Logger.getLogger(Logger.GLOBAL_LOGGER_NAME);
     CustomLoggingHandler.prepareLogger(logger);
@@ -39,17 +40,20 @@ public class FileCopy {
       System.exit(1);
     }
 
-
-
     switch (args[0]) { // Cmd line args
       case "client":
         System.out.println(" ========== FILE COPY - CLIENT ==========");
         String host = args[1];
         port = Integer.parseInt(args[2]);
         String fileName = args[3];
-        String arqProt = args[4];
-        System.out.println("Client started for connection to: " + host + " at port " + port);
-        System.out.println("Protokoll: " + arqProt);
+        String arqProt = "";
+        if (args.length == 4){
+          arqProt = String.valueOf(1);
+        }
+        else {
+          arqProt = args[4];
+        }
+        System.out.println("Client started for connection to: " + host + ":" + port);
         sendFile(host, port, fileName, arqProt);
         break;
 
@@ -71,23 +75,24 @@ public class FileCopy {
         handleConnection(port);
         break;
       default:
+        System.out.println("Invalid argument: needs to be either 'server' or 'client'");
     }
   }
 
   // Client-Method for sending file
   private static void sendFile(String host, int port, String fileName, String arq)
-      throws IOException {
+          throws IOException, InterruptedException {
     Logger logger = Logger.getLogger(Logger.GLOBAL_LOGGER_NAME);
     // establish socket - exception possible
     // TODO Exception handling
     Socket socket = new Socket(host, port);
     FileTransfer myFT = new FileTransfer(host, socket, fileName, arq);
+    System.out.println("==========================================");
 
+    System.out.println("Client-AW: Requesting file transfer...");
     boolean c = myFT.file_req(); // request to send file
     long startTime = System.currentTimeMillis();
     if (c) {
-      System.out.println("-------------------------------------------");
-      System.out.println("Client-AW: Ready");
       System.out.println("Client-AW: Sending file...");
       boolean ret = myFT.file_send(fileName);
       if (ret) {
@@ -98,31 +103,35 @@ public class FileCopy {
 
         System.out.println("Time: " + durationInSeconds + " sec");
         System.out.println("Client-AW: File sent.");
-        System.exit(1);
+        System.exit(0);
       }
       else{
-        System.exit(0);
+        System.out.println("Client-AW: File could not be sent. Reached max. number of retries for ACK.");
+        System.exit(1);
       }
     }
     else {
-      System.out.println("Client-AW: Abort because of maximum retransmission");
+      System.out.println("Client-AW: Abort because of maximum retransmission. Make sure the server exists and listens on the specified port.");
       System.exit(1);
     }
   }
 
   // Server-Method for receiving file
-  private static void handleConnection(int port) throws IOException, TimeoutException {
+  private static void handleConnection(int port) throws IOException, TimeoutException, InterruptedException {
     // establish connection
     Socket socket = new Socket(port, loss, delay);
     FileTransfer myFT = new FileTransfer(socket, dir);
+
+    System.out.println("==========================================");
     do {
+      System.out.println("Server-AW: Waiting for new connection...");
       if (myFT.file_init()){
         System.out.println("Server-AW: file received");
       }
       else{
         System.out.println("Server-AW: file receive abort (time out)");
       }
-      System.out.println("===========================================");
+      System.out.println("==========================================");
     } while (true);
   }
 }

@@ -1,8 +1,15 @@
 #!/bin/bash
-# Client zu 3333
+# Parameter
 
-# cd bin
-# java FileCopy localhost 3333 ../dd1.jpg
-# cd ..
+# $1: client/server
+# === client ===
+# $2: Server address
+# $3: Server port
+# $4: Filename/Filepath
+# ($5: Protocol: always 1 (2 not implemented))
+# === Server ===
+# $2: Server port
 
-java -cp bin:s12345/bin FileCopy $1 $2 $3 $4 > /dev/null
+java -cp "s86462/bin:s86462/libs/guava-33.3.1-jre.jar:.:libs/guava-33.3.1-jre.jar:bin:../libs/guava-33.3.1-jre.jar" FileCopy "$1" "$2" "$3" "$4" 1
+
+#java -cp bin:s12345/bin FileCopy $1 $2 $3 $4 > /dev/null

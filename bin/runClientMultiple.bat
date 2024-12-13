@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 
 :: Ordnerpfad
-set "SOURCE_FOLDER=D:\user\Eric\Musik\MVG"
+set "SOURCE_FOLDER=D:\user\Eric\Musik/MVG"
 
 :: IP und Port des Servers
 set "SERVER=192.168.178.76"

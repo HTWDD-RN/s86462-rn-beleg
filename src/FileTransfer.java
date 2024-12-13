@@ -71,7 +71,6 @@ public class FileTransfer implements FT {
     }
 
     // ================= CLIENT ======================
-
     public byte[] generateStartPacket() {
         File curFile = new File(fileName);
 
@@ -80,10 +79,13 @@ public class FileTransfer implements FT {
         logger.log(Level.FINE, "Client-FT: StartStr: " + Start);
         fileLen = UnsignedLong.valueOf(curFile.length()); // 64 bit, 8 Byte
         logger.log(Level.FINE, "Client-FT: FileLen: " + fileLen);
-        UnsignedInteger fileNameLen = UnsignedInteger.valueOf(curFile.getName().length()); // 16 bit, 2 Byte
-        logger.log(Level.FINE, "Client-FT: FileNameLen: " + fileNameLen);
+
         String fileName = new String(curFile.getName().getBytes(), StandardCharsets.UTF_8); // variabel 1-255 Bit
         logger.log(Level.FINE, "Client-FT: FileNameStr: " + fileName);
+
+        // length of UTF-8 String Bytes
+        UnsignedInteger fileNameLen = UnsignedInteger.valueOf(fileName.getBytes().length); // 16 bit, 2 Byte
+        logger.log(Level.FINE, "Client-FT: FileNameLen: " + fileNameLen);
 
         // calc CRC32
         ByteBuffer CRCData = ByteBuffer.allocate( 5 + 8 + 2 + fileNameLen.intValue()); // Data for CRC32 calc
@@ -111,7 +113,6 @@ public class FileTransfer implements FT {
 
     @Override
     public boolean file_req() {
-        resetDataRateDisplay();
         logger = Logger.getLogger(Logger.GLOBAL_LOGGER_NAME);
 
         // Check if files exists
@@ -125,7 +126,6 @@ public class FileTransfer implements FT {
 
         boolean ret = myARQ.data_req(startPacketData, startPacketData.length, true); // send start msg over ARQ
         if (!ret){
-            System.out.println("Client-AW: File could not be sent. Reached max. number of retries for ACK.");
             return false;
         }
 
@@ -133,8 +133,8 @@ public class FileTransfer implements FT {
         return true;
     }
 
-    public boolean file_send(String fileName) throws IOException {
-        // Öffnen der Datei
+    public boolean file_send(String fileName) throws IOException, InterruptedException {
+        // open the file
         File file = new File(fileName);
         FileInputStream fis = new FileInputStream(file);
 
@@ -160,7 +160,7 @@ public class FileTransfer implements FT {
             buffer = cis.readNBytes(myARQ.getMTU());
 
             if (buffer.length == 0) { // set lastTransmission to true at EOF
-                resetDataRateDisplay();
+                //dataRateTimerPause = true;
                 Checksum CRC32Val = cis.getChecksum();
                 long CRC32ValInt = CRC32Val.getValue();
                 crc32Unsigned = UnsignedInteger.valueOf(CRC32ValInt); // convert to unsigned int
@@ -174,7 +174,6 @@ public class FileTransfer implements FT {
                 boolean ret = myARQ.data_req(lastPacket.array(), lastPacket.capacity(), true);
                 if (!ret){
                     resetDataRateDisplay();
-                    System.out.println("Client-AW: File could not be sent. Reached max. number of retries for ACK.");
                     return false; // Packet retry 10 times and timeout
                 }
 
@@ -191,18 +190,20 @@ public class FileTransfer implements FT {
             boolean ret = myARQ.data_req(buffer, buffer.length, false);
             if (!ret){
                 resetDataRateDisplay();
-                System.out.println("Client-AW: File could not be sent. Reached max. number of retries for ACK.");
                 return false; // Packet retry 10 times and timeout
             }
 
         }
 
         if (myARQ.getBackData() == crc32Unsigned.intValue()){
+            resetDataRateDisplay();
             logger.log(Level.FINE, "Client-FT: FINAL Checksum match!");
             logger.log(Level.FINE, "Client-FT: Total retries: " + myARQ.getRetransmissionCounter());
+
             return true;
         }
         else {
+            resetDataRateDisplay();
             logger.log(Level.FINE, "Client-FT: FINAL Checksum mismatch!");
             return false;
         }
@@ -210,25 +211,26 @@ public class FileTransfer implements FT {
     }
     // =================== SERVER =========================
     @Override
-    public boolean file_init() throws IOException {
+    public boolean file_init() throws IOException, InterruptedException {
         // Receive start packet
         boolean isDuplicate = false;
-        byte[] data;
+        byte[] data = null;
         try {
             data = myARQ.data_ind_req(); // receiving data over ARQ
             if (data == null || data.length == 0) {
                 logger.log(Level.SEVERE, "Server-FT: Start packet validation failed");
                 myARQ.resetState();
                 return false;  // don't start file transfer
-            } else if (Arrays.equals(data, "!*=DuPlIcAtE=*!".getBytes())) { // dont handle repeated packet
+            } else if (Arrays.equals(data, "!*=DuPlIcAtE=*!".getBytes())) { // don't handle repeated packet
                 isDuplicate = true;
             }
-        } catch (TimeoutException | InterruptedException e) {
-            throw new RuntimeException(e);
+        } catch (TimeoutException e) {
+            logger.log(Level.FINE, "LastPaket Timeout");
+            return true;
         }
 
-        ByteBuffer dataBuffer = null;
-        String Start = null;
+        ByteBuffer dataBuffer;
+        String Start;
         //UnsignedLong fileLen = UnsignedLong.valueOf(0);
         UnsignedInteger fileNameLen;
         String fileName;
@@ -287,6 +289,8 @@ public class FileTransfer implements FT {
                 return false; // don't start file transfer
             }
 
+            System.out.println("Receiving file: " + fileName);
+
             // create file to write received data into
             String fileExtension = getFileExtension(fileName);
             String fileNameNoExt = getNameWithoutExtension(fileName);
@@ -329,8 +333,7 @@ public class FileTransfer implements FT {
             cos = new CheckedOutputStream(recvFileOFS, CRC32Server);
 
             curfileLen = 0; // count how many bytes we got so far compared to file size
-            remainingBytes = fileLen.longValue(); // Difference between send and fileSize
-
+            remainingBytes = fileLen.longValue(); // Difference between received and fileSize
         }
 
         // receive file chunk packets
@@ -374,7 +377,7 @@ public class FileTransfer implements FT {
 
                 String asciifileChunkData = new String(fileChunkDataNoHeader);
                 logger.log(Level.FINE, "Server-FT: Received: " + asciifileChunkData);
-            } catch (TimeoutException | InterruptedException e) {
+            } catch (TimeoutException e) {
                 throw new RuntimeException(e);
             }
 
@@ -388,7 +391,6 @@ public class FileTransfer implements FT {
 
             if ((long) myARQ.getMTU() < fileLen.longValue()) { // first paket is as big as MTU
                 if ((curfileLen >= (fileLen.longValue() - (long) myARQ.getMTU())) && (remainingBytes > 0)) { // pre-last packet
-
                     handlePreLastPaket(fileLen, cos, fileChunkDataNoHeader);
                 } else { // data packets where data size = MTU
                     handleFullMTUPaket(fileLen, cos, fileChunkDataNoHeader);
@@ -410,11 +412,15 @@ public class FileTransfer implements FT {
         else if (Objects.equals(UnitStringBit, "Mb")) {
             dataRateDivider = 1_000_000;
         }
-        else if (Objects.equals(UnitStringBit, "kb")) {
+        else if (Objects.equals(UnitStringBit, "Kb")) {
             dataRateDivider = 1_000;
         }
         else if (Objects.equals(UnitStringBit, "b")) {
             dataRateDivider = 1;
+        }
+        else {
+            dataRateDivider = 1_000;
+            UnitStringBit = "Kb";
         }
 
         logger.log(Level.CONFIG, "Avg DataRate: " + String.format("%.2f",avgDataRate / dataRateDivider) + UnitStringBit + "/s");
@@ -450,13 +456,13 @@ public class FileTransfer implements FT {
         TimerTask task = new TimerTask() {
             @Override
             public void run() {
-                if (!dataRateTimerPause && logger.getLevel() == Level.CONFIG) { // only show if timer isnt paused and simple log level
+                if (!dataRateTimerPause && logger.getLevel() == Level.CONFIG) { // only show if timer isn't paused and simple log level
                     double datarate = ( (double) (curfileLen - prevfileLen)) * 8;
 
                     // change divider for different file sizes (B, KB, MB, GB, ...)
-                    double datarateDivider = 0;
-                    double fileDivider = 0;
-                    String UnitStringByte = "";
+                    double datarateDivider;
+                    double fileDivider;
+                    String UnitStringByte;
                     //String UnitStringBit = "";
 
                     if (datarate >= 1_000_000_000) { // Gigabit
@@ -542,11 +548,11 @@ public class FileTransfer implements FT {
         remainingBytes = 0; // done with file
     }
 
-    public boolean handleLastPaket(FileOutputStream recvFileOFS, CheckedOutputStream cos) throws RuntimeException, IOException, TimeoutException {
+    public boolean handleLastPaket(FileOutputStream recvFileOFS, CheckedOutputStream cos) throws RuntimeException, IOException, TimeoutException, InterruptedException {
         logger.log(Level.FINE, "Server-FT: LastPaket - Remaining Bytes: " + remainingBytes);
         logger.log(Level.FINE, "Server-FT: CurfileLen: " + curfileLen + " Bytes");
 
-        // finale Checksum berechnen
+        // calc final checksum
         Checksum CRC32ServerFile = cos.getChecksum();
         long CRC32ValLong = CRC32ServerFile.getValue();
         logger.log(Level.FINE, "Server-FT: Calc FINAL CRC32: " + Long.toHexString(CRC32ValLong).toUpperCase());
@@ -554,11 +560,11 @@ public class FileTransfer implements FT {
         UnsignedInteger CalcCRC32BackToClient = UnsignedInteger.valueOf(CRC32ValLong); // to client
 
         while (true) {
-            // Checksum zurück an Client schicken mit ACK Paket
-            byte[] fileChunkData = null; // read last packet with checksum
+            // send checksum back to client via ACK packet
+            byte[] fileChunkData; // read last packet with checksum
             try {
                 fileChunkData = myARQ.data_ind_req(CalcCRC32BackToClient.intValue());
-            } catch (TimeoutException | InterruptedException e) {
+            } catch (TimeoutException e) {
                 throw new RuntimeException(e);
             }
             if (fileChunkData == null || fileChunkData.length == 0) {

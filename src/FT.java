@@ -16,5 +16,5 @@ public interface FT {
    * @return true if file received correctly
    * @throws IOException
    */
-  boolean file_init() throws IOException, TimeoutException;
+  boolean file_init() throws IOException, TimeoutException, InterruptedException;
 }

@@ -2,6 +2,7 @@
 
 import com.google.common.primitives.UnsignedInteger;
 
+import java.io.DataOutput;
 import java.net.DatagramPacket;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +14,13 @@ import static java.lang.Thread.sleep;
 
 public class SW extends ARQAbst{
     Logger logger;
+    long RTTStartTime = 0;
+    long RTTEndTime = 0;
+    double sRTT = receiveTimeout;
+    double eRTT = 0;
+    double devRTT = 0;
+    boolean PacketLoss = true;
+    double timeout = 0;
 
     public SW(Socket socket, int sessionID) {
         super(socket, sessionID); // call constructor of parent (ARQAbst)
@@ -33,13 +41,25 @@ public class SW extends ARQAbst{
 
         // try to send data paket again until ACK received
         retryCounterStat = 0;
+
         while (true){
-            // TODO Timeoutdauer anpassen
-            socket.setTimeout(receiveTimeout);
+            calcTimeout();
+
+            RTTStartTime = System.currentTimeMillis();
+
+            if (!PacketLoss && eRTT != 0) { // only apply eRTT if not 0, and not PacketLoss
+                socket.setTimeout((int) timeout);
+            }
+            if (PacketLoss){ // use receiveTimeout on PacketLoss, cant calc real RTT
+                socket.setTimeout(receiveTimeout);
+            }
 
             socket.sendPacket(data);
 
             if (waitForAck(pNr)){
+                PacketLoss = false;
+                RTTEndTime = System.currentTimeMillis();
+
                 logger.log(Level.FINE, "Client-SW: Data send");
                 StartPacketSent = true;
 
@@ -47,6 +67,9 @@ public class SW extends ARQAbst{
                 return true;
             }
             else{
+                PacketLoss = true;
+                RTTEndTime = System.currentTimeMillis();
+
                 if (retryCounter == retryCounterStat) { // Stop if we reached max attempts of retransmission
                     return false;
                 }
@@ -54,9 +77,28 @@ public class SW extends ARQAbst{
         }
     }
 
+    private void calcTimeout() {
+        // calc sampleRTT
+        sRTT = RTTEndTime - RTTStartTime;
+
+        // calc estimatedRTT
+        double alpha = 0.05;
+        eRTT = (1 - alpha) * eRTT + alpha * sRTT;
+
+        // calc devianceRTT
+        double beta = 0.25;
+        devRTT = (1 - beta) * devRTT + beta * Math.abs(sRTT - eRTT);
+
+        // calc final RTO
+        double calculatedTimeout = eRTT + 4 * devRTT;
+
+        // limit timeout
+        timeout = Math.max((double) receiveTimeout / 4, Math.min(receiveTimeout, calculatedTimeout));
+    }
+
     @Override
     protected boolean waitForAck(int packetNr) {
-        DatagramPacket ackPacket = null;
+        DatagramPacket ackPacket;
 
         // receive one ACK packet
         try {
@@ -137,7 +179,7 @@ public class SW extends ARQAbst{
             sessionIDInt = sessionID;
             logger.log(Level.FINE, "Client-SW: SessionID: " + sessionIDInt);
         }
-        
+
         UnsignedInteger packetNum = UnsignedInteger.valueOf(pNr); // 8 Bit
         byte packetNumByte = (byte) (packetNum.intValue() & 0xFF);
         logger.log(Level.FINE, "Client-SW: PacketNum: " + packetNum);
@@ -146,7 +188,7 @@ public class SW extends ARQAbst{
         protocolHeaderData.putShort((short) sessionIDInt);
         protocolHeaderData.put(packetNumByte);
         protocolHeaderData.put(sendData);
-        
+
         return protocolHeaderData.array();
     }
 
@@ -155,7 +197,12 @@ public class SW extends ARQAbst{
     public byte[] data_ind_req(int... values) throws TimeoutException, InterruptedException {
         DatagramPacket dataPacket;
         dataPacket = socket.receivePacket();
-        //boolean lastPacket = false;
+        RTTEndTime = System.currentTimeMillis();
+
+        calcTimeout();
+        //System.out.println("TO: " + timeout);
+
+
 
         if (values != null && values.length == 1) { // found data to send back to client via ACK paket
             ByteBuffer vals = ByteBuffer.allocate(4);
@@ -207,11 +254,12 @@ public class SW extends ARQAbst{
         if (RecvSessionID == sessionID && RecvPNr == pNr){
             logger.log(Level.FINE, "Server-SW: Recv SessionID & PacketNum valid!");
             logger.log(Level.FINE, "Server-SW: Data received");
-
+            RTTStartTime = System.currentTimeMillis();
             // last paket with CRC32
             if (lastPacket) {
-
+                sendAck(pNr);
                 closeConnection();
+                return data;
             }
 
             sendAck(pNr);
@@ -230,7 +278,7 @@ public class SW extends ARQAbst{
             resetState();
             return null;
         }
-
+        RTTStartTime = System.currentTimeMillis();
         return data;
     }
 
@@ -274,12 +322,23 @@ public class SW extends ARQAbst{
     }
 
     @Override
-    public void closeConnection() throws TimeoutException, InterruptedException {
-       for (int i=0; i<10; i++){
-            // on last packet send ACK a few more times, to prevent Client hanging and it doesnt know if server received last paket
-            sendAck(pNr);
-            sleep(100);
-       }
+    public void closeConnection() throws InterruptedException {
+        // on last packet wait for repeated packet from client and send the ACK again
+        socket.setTimeout((int) timeout); // use RTO-Timeout
 
-    }
+            DatagramPacket dataPacket = null;
+            try {
+                dataPacket = socket.receivePacket();
+            } catch (TimeoutException e) {
+
+            }
+
+            for (int j = 0; j < 10; j++) {
+                // send ACK a bit more to prevent packet loss
+                sendAck(pNr);
+            }
+            socket.setTimeout(0);
+        }
+
+
 }

@@ -3,7 +3,7 @@ import java.util.logging.Logger;
 
 /** @author Jörg Vogt */
 public abstract class ARQAbst implements ARQ {
-  protected int MTU = 60000;               // Client max. payload from higher layer
+  protected int MTU = 65504;               // Client max. payload from higher layer (max: 65504)
   protected final int retryCounter = 20;  // number of transmissions for one packet for client
   protected final int receiveTimeout = 1000; // server interrupts after time without receive
   protected final int headerSize = 3;     // protocol header length for data packets
