@@ -1,0 +1,328 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\documentclass[
+]{scrartcl}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+\hypersetup{
+  hidelinks,
+  pdfcreator={LaTeX via pandoc}}
+
+\author{}
+\date{}
+
+\begin{document}
+
+\section{Lernprotokoll}\label{lernprotokoll}
+
+\subsection{02.12. (Arbeitszeit: 6h)}\label{arbeitszeit-6h}
+
+\begin{itemize}
+\tightlist
+\item
+  heute die übergebene Datei eingelesen
+\item
+  immer 100 Byte gelesen und dann gesendet
+\item
+  konnte die komplette Datei empfangen \vspace{1em}
+\item
+  werde als nächstes versuchen das angegebene Protokoll korrekt zu
+  implementieren
+\item
+  → Startpaket zuerst mit eigener Fkt. \vspace{1em}
+\item
+  Probleme:
+\item
+  \texttt{get\_ind\_req()} gibt immer ein Byte-Array von Größe 65536
+  (RcvBufferSize) zurück
+\item
+  → musste korrekte Länge ermitteln, indem man durch Array geht bis ein
+  Null-Byte kommt
+\end{itemize}
+
+\subsection{03.12. (Arbeitszeit: 8h)}\label{arbeitszeit-8h}
+
+\begin{itemize}
+\tightlist
+\item
+  Startpaket implementiert und erfolgreich verschickt
+\item
+  Probleme dabei:
+\item
+  Java unterstützt keine unsignierten Datentypen → Guava installiert
+\item
+  auch Bitmanipulation sind nötig, damit es nur einen Teil nimmt und den
+  Rest ignoriert
+\item
+  Bestätigungspakete implementiert
+\item
+  zusätzlich viele Stop-and-Wait Funktionen vervollständigt
+\item
+  insgesamt Senden+Serialisieren und Empfangen+Deserialisieren
+  erfolgreich mit ByteBuffer
+\item
+  Als nächstes: Datensenden funktioniert schon, muss aber vorher den
+  Protokollheader entfernen, Größe richtig berechnen mit
+  \texttt{getMTU()}
+\end{itemize}
+
+\subsection{04.12. (Arbeitszeit 3h)}\label{arbeitszeit-3h}
+
+\begin{itemize}
+\tightlist
+\item
+  CRC-Check beim Server eingebaut → Abbruch falls nicht gleich
+\item
+  Probleme: musste verhindern, dass Server auch nach CRC-Fail, weitere
+  Datenpakete vom Client akzeptiert
+\item
+  → Server-State durch \texttt{resetState()} zurücksetzt, wodurch
+  verhindert wird, dass für evtl. weitere Datenpakete der Startcheck
+  \textbf{nicht} durchgeführt wird.
+\end{itemize}
+
+\subsection{05.12. (Arbeitszeit 7h)}\label{arbeitszeit-7h}
+
+\begin{itemize}
+\tightlist
+\item
+  Datenpakete senden und empfangen implementiert → CRC-Checks sowohl am
+  Start als auch am Ende erfolgreich
+\item
+  CheckedInputStream/CheckedOutputStream ist wirklich nützlich, um
+  während des Einlesens die CRC32 zu berechnen
+\item
+  Code Cleanup, Log-Ausgaben-Level verfeinert
+\item
+  habe auch noch mal zum Test die Zeichenfolge ``123456789'' mit CRC32
+  durchgeschickt: 3421780262 ist 0xCBF43926 :) \vspace{1em}
+\item
+  musste Größenberechnung der neuschreiben, vorher hatte ich einfach die
+  Länge so ausgerechnet bis ich zu einem Nullbyte kam
+\item
+  → funktioniert gut für Textdateien, nicht für Binärdateien!
+\item
+  Server erkennt jetzt ob es sich um ein Datenpaket mit voller
+  MTU-Größe, dem vorletzten Datenpaket mit nicht voller MTU-Größe und
+  dem letzten Datenpaket mit der Checksum handelt \vspace{1em}
+\item
+  zum Test habe ich mal eine 8GB große Videodatei übertragen ohne
+  Probleme :) → Checksum stimmt
+\item
+  → müsste dafür Variablen in long ändern \vspace{1em}
+\item
+  Fehlt noch: mit \texttt{getBackData()}, CRC32 zurück an Client senden
+  am Ende der Übertragung
+\item
+  Problem: wenn MTU kleiner als Datei ist, extra Fkt. ausführen → alle
+  Paketmöglichkeiten in extra Fkt. packen
+\item
+  als nächstes: in \texttt{waitForAck()} ein retry implementieren\\
+  → retryCounter = 20, receiveTimeout = 10000
+\end{itemize}
+
+\subsection{06.12. (Arbeitszeit: 6h)}\label{arbeitszeit-6h-1}
+
+\begin{itemize}
+\tightlist
+\item
+  Problem mit MTU kleiner als Datei behoben → einfach extra gehandelt,
+  wenn getMTU \textgreater{} fileLen
+\item
+  Checksum wird nun vom Server mithilfe des ACK Packets zurück an den
+  Client gesendet, wo die CRC32 automatisch in backData geschrieben wird
+  und mit \texttt{getBackData()} einfach abgerufen werden kann
+\item
+  Probleme: hab bestimmt 1 Std. versucht aus dem ACK-Paket die CRC32
+  richtig zu lesen → hat endlich mit
+  \texttt{int\ CRC32Int\ =\ (int)\ (CRC32Long\ \textgreater{}\textgreater{}\textgreater{}\ 24);}
+  funktioniert
+\item
+  hab auch noch den Timeout besser gehandelt
+\item
+  auch mit dem idefix Server geredet und ich habe wohl das Protokoll
+  korrekt implementiert!! → eine Datei kommt an
+\item
+  → als nächstes vielleicht ein Display zur Datenübertragungsgeschw.\\
+  100KB/1000KB (10\%) → 100KB/s
+\end{itemize}
+
+\subsection{07.12. (Arbeitszeit 9h)}\label{arbeitszeit-9h}
+
+\begin{itemize}
+\tightlist
+\item
+  versuche jetzt Paketlosses zu verhindern
+\item
+  schicke jetzt beim Client Datenpakete neu, wenn Timeout für ACK
+  erreicht
+\item
+  Problem ist, dass der Server ein Datenpaket zwar empfangen hat, aber
+  dann einen Paket Loss beim ACK zurücksenden macht. Wodurch wir beim
+  nächsten mal das selbe Paket senden und die PaketNr nicht mehr
+  übereinstimmt und der Server die Übertragung abbricht.\\
+  → Lösung: Server prüft auf wiederholendes Paket
+\item
+  auch wieder ein wenig auf dem idefix getestet und selbst bei
+  verlorenen Paketen geht's jetzt weiter! \vspace{1em}
+\item
+  Datenrate für Client und Server hinzugefügt, welche jede Sek.
+  aktualisiert wird\\
+  → realisiert mit Timer, welcher jede Sek. Fkt. aufruft
+\item
+  \texttt{resetDataRateDisplay()}-Fkt. hinzufügen für die
+  \texttt{"\textbackslash{}r"} Befehle nach Abbrüchen und am Ende
+\item
+  → vielleicht als nächstes noch Fortschrittsleiste hinzufügen wie bei
+  wget:\\
+  \texttt{75\%\ {[}===========\textgreater{}\ \ \ \ \ {]}\ 12345KB\ @\ 100kb/s}
+\item
+  angepasst von C\# Beispiel:
+  https://stackoverflow.com/questions/852665/command-line-progress-bar-in-java
+\end{itemize}
+
+\subsection{08.12. (Arbeitszeit: 5h)}\label{arbeitszeit-5h}
+
+\begin{itemize}
+\tightlist
+\item
+  Problem behoben am Ende mit letzten CRC32: wenn repeated Paket
+  empfangen, müssen diese ignoriert werden
+\item
+  Fortschrittsleiste hinzugefügt, Größen (Giga-, Mega-, KiloBit) passen
+  sich automatisch an, am Ende wird Durchschnittsdatenrate angezeigt:\\
+  \texttt{28,01\%\ {[}=======\textgreater{}\ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ \ {]}\ @1,05Gb/s\ 1,94/6,92GB}\strut \\
+  (localhost, MTU \textgreater{} 50000)
+\item
+  noch ein wenig getestet, bei einer zu hohen Verzögerung kommen noch
+  mehrere letzte Pakete beim Server an, wenn dieser schon mit dem
+  Auftrag abgeschlossen hat
+\item
+  MTU ist immer fest und kann nicht erkannt werden, wenn Client mit
+  höherer oder niedriger sendet!!
+\item
+  müssen empfangene Dateien in den /upload/ Ordner gepackt werden? →
+  anscheinend nicht, aber wofür ist dann der String dir da?
+\item
+  getestet mit Laptop als Client und Computer als Server → im Heimnetz
+  ca. 2Mbit/s (MTU=1400), ca. 35Mbit/s (MTU=50000)
+\end{itemize}
+
+\subsection{09.12. (Arbeitszeit: 3h)}\label{arbeitszeit-3h-1}
+
+\begin{itemize}
+\tightlist
+\item
+  Problem mit Sonderzeichen beim Dateiname behoben (äöüß\ldots)\\
+  → man muss die Länge des UTF-8 String nehmen und nicht die Anzahl der
+  Zeichen im Dateiname für FileNameLen
+\item
+  mit \texttt{dos2unix} manche Dateien angepasst und das lokale
+  Testskript drüberlaufen lassen → funktioniert alles, musste aber den
+  Check nach Binärdateien/UTF-8 Dateien auskommentieren, da es die Guava
+  jar-Bibliothek als Testdatei erkennt, aber ich diese nicht weglassen
+  kann
+\item
+  als nächstes TCP-Algorithmus für Timeout Anpassungen
+\end{itemize}
+
+\subsection{13.12. (Arbeitszeit: 6h)}\label{arbeitszeit-6h-2}
+
+\begin{itemize}
+\tightlist
+\item
+  Problem mit dem Senden der ACK am Ende behoben bei repeated Paketen,
+  erwarten nun bei \texttt{closeConnection()} max 10 Pakete und senden
+  beim Empfangen mehrmals an Client zurück
+\item
+  → Timeout hier ist 100ms, danach wieder auf 0 setzen! \vspace{1em}
+\item
+  Timeout wird nach RTT angepasst → nutzen RTO-Berechnung laut TCP mit
+  estimatedRTT und devianceRTT
+\item
+  Test mit Standard alpha/beta auf localhost: 0.05 loss; 0ms delay;
+  3,36MB Datei:
+
+  \begin{itemize}
+  \tightlist
+  \item
+    ohne (feste 1000ms): 99,76Kb/s in 270,4s
+  \item
+    mit: 431,74Kb/s in 62,4s
+  \end{itemize}
+\item
+  Timeout weiter angepasst und alpha auf 0.05 und beta auf 0.25 gesetzt
+  → sehr stabile 50MBit/s im Heimnetzwerk (vorher sehr instabil)
+\end{itemize}
+
+\subsection{17.12. (Arbeitszeit: 4h)}\label{arbeitszeit-4h}
+
+\begin{itemize}
+\tightlist
+\item
+  Zustandsdiagramme für Client und Server gezeichnet mit draw.io
+\item
+  werde als nächstes auch noch weiter an der Dokumentation arbeiten und
+  mir ein wenig LaTeX ansehen
+\end{itemize}
+
+\subsection{18.12. (Arbeitszeit: 2h)}\label{arbeitszeit-2h}
+
+\begin{itemize}
+\tightlist
+\item
+  Rechenaufgabe gemacht
+\end{itemize}
+
+\subsection{20.12 (Arbeitszeit: 6h)}\label{arbeitszeit-6h-3}
+
+\begin{itemize}
+\tightlist
+\item
+  Dokumentation mit \texttt{pandoc} von Markdown in LaTeX konvertiert
+\item
+  LaTeX Dateien als PDF gerendert mit Dokumentklasse scrartcl
+\item
+  weitere Dateien für Lernprotokoll, Funktionsweise und die
+  Rechenaufgabe erstellt
+\end{itemize}
+
+\end{document}

@@ -202,8 +202,6 @@ public class SW extends ARQAbst{
         calcTimeout();
         //System.out.println("TO: " + timeout);
 
-
-
         if (values != null && values.length == 1) { // found data to send back to client via ACK paket
             ByteBuffer vals = ByteBuffer.allocate(4);
             vals.putInt(values[0]);
