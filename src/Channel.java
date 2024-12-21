@@ -12,7 +12,7 @@ public class Channel {
   private static int averageDelay = 0; // milliseconds end-to-end
   private static Random random;
   private static final Logger logger = Logger.getLogger(Logger.GLOBAL_LOGGER_NAME);
-  private DatagramSocket socket;
+  private final DatagramSocket socket;
   BlockingQueue queue = new ArrayBlockingQueue(256);
   ChannelDelay ch =  new ChannelDelay();
 

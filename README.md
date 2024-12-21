@@ -1,5 +1,5 @@
 # Beleg UDP-Dateitransfer für Rechnernetze/Kommunikationssysteme
-Name: Eric Hübel, S-Nr: 86462, Mat-Nr: 54045, Gruppe: 041-62
+**Name: Eric Hübel, S-Nr: 86462, Mat-Nr: 54045, Gruppe: 041-62**
 
 Es sollten Client und Server komplett funktionieren mit dem SW-Protokoll. GBN wurde nicht implementiert. Das Programm nutzt die Guava-Bibliothek für UnsignedInt/UnsigendLong und Dateinamenoperationen.
 

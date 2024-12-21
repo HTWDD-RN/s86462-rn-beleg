@@ -7,7 +7,6 @@ import java.net.InetAddress;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
-import java.util.Random;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.logging.Level;
@@ -31,12 +30,17 @@ public class Socket {
    * @param host Host to connect
    * @param port Port to connect
    * @throws SocketException in case of problems
-   * @throws UnknownHostException as the exception says
    */
-  public Socket(String host, int port) throws SocketException, UnknownHostException {
+  public Socket(String host, int port) throws SocketException{
     isServer = false;
     this.port = port;
-    peerAddress = getByName(host);
+    try {
+      peerAddress = getByName(host);
+    } catch (UnknownHostException e) {
+      System.out.println("Error: " + e.getMessage());
+      System.exit(1);
+    }
+
     socket = new DatagramSocket();
     channel = new Channel(socket, 0, 0);
     // Linux default Receive buffer: 208 kB -> about 150 packets

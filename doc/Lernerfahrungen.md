@@ -103,7 +103,11 @@
 ## 18.12. (Arbeitszeit: 2h)
 - Rechenaufgabe gemacht
 
-## 20.12 (Arbeitszeit: 6h)
+## 20.12. (Arbeitszeit: 6h)
 - Dokumentation mit `pandoc` von Markdown in LaTeX konvertiert
 - LaTeX Dateien als PDF gerendert mit Dokumentklasse scrartcl
 - weitere Dateien für Lernprotokoll, Funktionsweise und die Rechenaufgabe erstellt
+
+## 21.12. (Arbeitszeit: 5h)
+- bessere Fehlerbehandlung für Kommandozeilenargumente
+- Rechenaufgabe angepasst

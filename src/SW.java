@@ -2,15 +2,12 @@
 
 import com.google.common.primitives.UnsignedInteger;
 
-import java.io.DataOutput;
 import java.net.DatagramPacket;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Random;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-
-import static java.lang.Thread.sleep;
 
 public class SW extends ARQAbst{
     Logger logger;

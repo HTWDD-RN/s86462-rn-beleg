@@ -1,7 +1,7 @@
 import java.io.IOException;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
-import java.util.Objects;
+import java.net.SocketException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -22,7 +22,7 @@ public class FileCopy {
   static String dir = "upload/";
 
   // main program
-  public static void main(String[] args) throws IOException, TimeoutException, InterruptedException {
+  public static void main(String[] args) throws IOException, InterruptedException {
     // Prepare Logger
     Logger logger = Logger.getLogger(Logger.GLOBAL_LOGGER_NAME);
     CustomLoggingHandler.prepareLogger(logger);
@@ -34,20 +34,47 @@ public class FileCopy {
     //logger.setLevel(Level.ALL);
 
     // Check cmd line args
-    if (args.length != 2 && args.length !=4 && args.length !=5 ) {
-      System.out.println("Usage: FileCopy server port [loss] [delay] ");
-      System.out.println("Usage: FileCopy client host port file protocol");
+    if (args.length != 2 && args.length != 4 && args.length != 5) {
+      showUsage();
       System.exit(1);
     }
 
     switch (args[0]) { // Cmd line args
       case "client":
         System.out.println(" ========== FILE COPY - CLIENT ==========");
-        String host = args[1];
-        port = Integer.parseInt(args[2]);
-        String fileName = args[3];
-        String arqProt = "";
-        if (args.length == 4){
+
+        String host = "";
+        if (args[1].isEmpty()){
+          System.out.println("Please specify a host!");
+          showUsage();
+          System.exit(1);
+        }
+        else{
+          host = args[1];
+        }
+
+        if (args[2].isEmpty()){
+          System.out.println("Please specify a port!");
+          showUsage();
+          System.exit(1);
+        }
+        else{
+          port = Integer.parseInt(args[2]);
+        }
+
+        String fileName = "";
+        if (args[3].isEmpty()){
+          System.out.println("Please specify a file!");
+          showUsage();
+          System.exit(1);
+        }
+        else{
+          fileName = args[3];
+        }
+
+        String arqProt;
+        if (args[4].isEmpty()){
+          System.out.println("Set default protocol");
           arqProt = String.valueOf(1);
         }
         else {
@@ -59,7 +86,14 @@ public class FileCopy {
 
       case "server":
         System.out.println(" ========== FILE COPY - SERVER ==========");
-        port = Integer.parseInt(args[1]);
+        if (args[1].isEmpty()){
+          System.out.println("Please specify a port!");
+          showUsage();
+          System.exit(1);
+        }
+        else {
+          port = Integer.parseInt(args[1]);
+        }
         if (args.length == 4) { // additional simulated loss, delay
           loss = Double.parseDouble(args[2]);
           delay = Integer.parseInt(args[3]);
@@ -80,46 +114,54 @@ public class FileCopy {
   }
 
   // Client-Method for sending file
-  private static void sendFile(String host, int port, String fileName, String arq)
-          throws IOException, InterruptedException {
-    Logger logger = Logger.getLogger(Logger.GLOBAL_LOGGER_NAME);
-    // establish socket - exception possible
-    // TODO Exception handling
-    Socket socket = new Socket(host, port);
-    FileTransfer myFT = new FileTransfer(host, socket, fileName, arq);
-    System.out.println("==========================================");
-
-    System.out.println("Client-AW: Requesting file transfer...");
-    boolean c = myFT.file_req(); // request to send file
-    long startTime = System.currentTimeMillis();
-    if (c) {
-      System.out.println("Client-AW: Sending file...");
-      boolean ret = myFT.file_send(fileName);
-      if (ret) {
-        long endTime = System.currentTimeMillis();
-        // calc elapsed time
-        long durationInMillis = endTime - startTime;
-        double durationInSeconds = durationInMillis / 1000.0;
-
-        System.out.println("Time: " + durationInSeconds + " sec");
-        System.out.println("Client-AW: File sent.");
-        System.exit(0);
-      }
-      else{
-        System.out.println("Client-AW: File could not be sent. Reached max. number of retries for ACK.");
+  private static void sendFile(String host, int port, String fileName, String arq) throws IOException, InterruptedException {
+      Logger logger = Logger.getLogger(Logger.GLOBAL_LOGGER_NAME);
+      Socket socket = null;
+      try {
+          socket = new Socket(host, port);
+      } catch (SocketException e) {
+        System.out.println("Error: " + e.getMessage());
         System.exit(1);
       }
-    }
-    else {
-      System.out.println("Client-AW: Abort because of maximum retransmission. Make sure the server exists and listens on the specified port.");
-      System.exit(1);
-    }
+      FileTransfer myFT = new FileTransfer(host, socket, fileName, arq);
+      System.out.println("==========================================");
+
+      System.out.println("Client-AW: Requesting file transfer...");
+      boolean c = myFT.file_req(); // request to send file
+      long startTime = System.currentTimeMillis();
+      if (c) {
+          System.out.println("Client-AW: Sending file...");
+          boolean ret = myFT.file_send(fileName);
+          if (ret) {
+              long endTime = System.currentTimeMillis();
+              // calc elapsed time
+              long durationInMillis = endTime - startTime;
+              double durationInSeconds = durationInMillis / 1000.0;
+
+              System.out.println("Time: " + durationInSeconds + " sec");
+              System.out.println("Client-AW: File sent.");
+              System.exit(0);
+          } else {
+              System.out.println("Client-AW: File could not be sent. Reached max. number of retries for ACK.");
+              System.exit(1);
+          }
+      } else {
+          System.out.println("Client-AW: Abort because of maximum retransmission. Make sure the server exists and listens on the specified port.");
+          System.exit(1);
+      }
   }
 
   // Server-Method for receiving file
-  private static void handleConnection(int port) throws IOException, TimeoutException, InterruptedException {
+  private static void handleConnection(int port) throws IOException, InterruptedException {
     // establish connection
-    Socket socket = new Socket(port, loss, delay);
+    Socket socket = null;
+    try {
+      socket = new Socket(port, loss, delay);
+    } catch (SocketException e) {
+      System.out.println("Error: " + e.getMessage());
+      System.exit(1);
+    }
+
     FileTransfer myFT = new FileTransfer(socket, dir);
 
     System.out.println("==========================================");
@@ -133,5 +175,10 @@ public class FileCopy {
       }
       System.out.println("==========================================");
     } while (true);
+  }
+
+  private static void showUsage(){
+    System.out.println("Usage: FileCopy server port [loss] [delay]");
+    System.out.println("Usage: FileCopy client host port file protocol");
   }
 }
